@@ -23,6 +23,10 @@ export const FLAGS: FlagItem[] = [
     "name": "Germania"
   },
   {
+    "filename": "Ghana.png",
+    "name": "Ghana"
+  },
+  {
     "filename": "India.png",
     "name": "India"
   },
