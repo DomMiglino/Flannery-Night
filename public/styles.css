@@ -1642,6 +1642,48 @@ body.popup-aperto {
   min-width: 0;
 }
 
+/* Contenitore scorrevole di una squadra: ricerca appiccicata in cima,
+   elenco candidati e giocatori già scelti sotto. */
+.editor-squadra-corpo {
+  max-height: 60dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  scrollbar-color: var(--bordo) var(--superficie-2);
+  scrollbar-width: thin;
+}
+
+.editor-squadra-corpo::-webkit-scrollbar {
+  width: 10px;
+}
+
+.editor-squadra-corpo::-webkit-scrollbar-track {
+  background: var(--superficie-2);
+  border-radius: 6px;
+}
+
+.editor-squadra-corpo::-webkit-scrollbar-thumb {
+  background: var(--bordo);
+  border-radius: 6px;
+}
+
+/* Giocatori già scelti: sezione separata sopra la ricerca, sempre visibile. */
+.editor-iscritti {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.editor-iscritti .editor-giocatore {
+  background: var(--superficie-2);
+  border-left: 4px solid var(--accento);
+  padding-left: 8px;
+}
+
 .editor-squadra-nome {
   margin: 0 0 8px;
   color: var(--testo-2);
@@ -1736,10 +1778,88 @@ body.popup-aperto {
   margin-top: 8px;
 }
 
+/* Ricerca fissa in cima al blocco di ogni squadra: resta visibile mentre si
+   scorre l'elenco dei candidati. */
+.editor-ricerca {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 4px 0 8px;
+  background: var(--superficie);
+  border-bottom: 1px solid var(--bordo);
+}
+
+/* Elenco dei giocatori ancora disponibili: barra di scorrimento propria. */
+.editor-candidati {
+  max-height: 55dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 4px;
+  scrollbar-color: var(--bordo) var(--superficie-2);
+  scrollbar-width: thin;
+}
+
+.editor-candidati::-webkit-scrollbar {
+  width: 10px;
+}
+
+.editor-candidati::-webkit-scrollbar-track {
+  background: var(--superficie-2);
+  border-radius: 6px;
+}
+
+.editor-candidati::-webkit-scrollbar-thumb {
+  background: var(--bordo);
+  border-radius: 6px;
+}
+
 .editor-aggiungi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
-  justify-content: flex-start;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
   overflow-wrap: anywhere;
+}
+
+.editor-aggiungi-nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.editor-aggiungi-info {
+  font-size: 0.8rem;
+  color: var(--testo-2);
+  font-weight: 400;
+  white-space: nowrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.editor-aggiungi-scelto,
+.editor-aggiungi[disabled] {
+  opacity: 0.55;
+  cursor: default;
+  background: var(--superficie-2);
+}
+
+/* Troppe giocatori rispetto al formato scelto: evidenzia in rosso. */
+.editor-troppe {
+  outline: 2px solid var(--negativo);
+  outline-offset: -2px;
+  border-radius: 8px;
 }
 
 .editor-testo {

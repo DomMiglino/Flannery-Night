@@ -188,7 +188,7 @@ Pubbliche e utente: `GET /api/auth/players`, `/api/auth/status`, `POST /api/auth
 
 Admin (login + `is_admin` dal DB + Origin sulle scritture, ogni scrittura in `audit_log`):
 - Partite: `GET/POST /api/admin/matches`, `GET/PUT/DELETE /api/admin/matches/:id`.
-- Giocatori: `GET/POST /api/admin/players`, `GET/PUT/DELETE /api/admin/players/:id`, `POST .../reset-pin`, `POST .../unlock`, `GET /api/admin/flags`.
+- Giocatori: `GET/POST /api/admin/players`, `GET/PUT/DELETE /api/admin/players/:id`, `POST .../reset-pin`, `POST .../unlock`, `GET /api/admin/flags`. `GET /api/admin/players` include ora `played` (presenze nella stagione attiva) e i giocatori sono ordinati per presenze decrescenti, poi nome.
 - Stagioni: `POST /api/admin/seasons`.
 - Registro: `GET /api/admin/audit` (50 per pagina, cursore `before`).
 - Esportazione: `GET /api/admin/export` (JSON scaricabile `flannery-night-AAAA-MM-GG.json`, mai credenziali né registro).
@@ -208,6 +208,7 @@ Azioni nel registro: creazione/modifica/eliminazione di partite e giocatori, `re
 - **Home (con accesso):** il proprio esagono grande, nome, ruolo, overall, numero di voti.
 - **Partite:** archivio compatto per data decrescente: testata con data, risultato e badge formato (solo a squadre pari), giocatori come chip con a capo, gol in pillola piena solo se > 0, autogol "-N" in pillola tratteggiata solo se > 0, ★ per MVP, una riga Guidinha. Solo admin: "Nuova partita" e "Modifica" (non per stagioni chiuse).
 - **Editor partite** (dentro `/partite/nuova`, `/partite/:id/modifica`, solo admin): data, formato 5/6/8, squadre A/B scelte da **tutti** i giocatori con ricerca, stepper gol/autogol, MVP acceso/spento, Guidinha, anteprima non ufficiale, conferme per salva ed elimina. Pubblicazione immediata, modifica ed eliminazione anche di partite pubblicate (solo stagione attiva).
+  **Comportamento (nuovo):** la pagina non si ricarica più a ogni inserimento. Ogni squadra ha una **ricerca fissa in alto** (resta visibile mentre si scorre) e un **elenco con barra di scorrimento propria**, ordinato per **partite giocate nella stagione attiva** (più partite prima, poi nome). I giocatori già scelti restano nell'elenco disattivati con un segno di spunta; aggiungere o togliere un giocatore aggiorna solo i pezzi interessati, senza spostare la ricerca né riportare la pagina in alto.
 - **Editor giocatori** (`/giocatori/nuovo`, `/giocatori/:id/modifica`, solo admin): nome, ruolo, bandiera obbligatoria (menu dai PNG di `public/flags/`), interruttore "Può accedere"; stato PIN e blocco, "Azzera PIN", "Sblocca"; "Elimina giocatore" solo se non ha mai giocato, non admin e non sé stessi (conferma con numero di voti che spariscono).
 - **Bandiere:** per aggiungerne una: copiare il PNG in `public/flags/` e fare il deploy (lo script `[build]` rigenera `src/flags_list.ts`; si può lanciare anche `npm run flags`). C'è un test che fallisce se l'elenco non coincide con la cartella.
 - **Zoom:** `touch-action: manipulation` e campi da almeno 16px sui controlli; lo zoom a due dita **non** è disattivato (accessibilità).

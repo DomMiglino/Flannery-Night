@@ -74,7 +74,7 @@ describe("permessi gestione giocatori", () => {
     expect((await s.call("/api/admin/flags", { cookie })).status).toBe(200);
     const elenco = await s.call("/api/admin/players", { cookie });
     expect(elenco.status).toBe(200);
-    expect(Object.keys(elenco.body.players[0]).sort()).toEqual(["canLogin", "flag", "id", "name", "role", "role2"]);
+    expect(Object.keys(elenco.body.players[0]).sort()).toEqual(["canLogin", "flag", "id", "name", "played", "role", "role2"]);
     expect(elenco.text).not.toMatch(/pin_hash|pinHash|salt/);
     expect((await s.call("/api/admin/players/fake-uno", { cookie })).status).toBe(200);
     expect((await creaGiocatore(cookie)).status).toBe(201);
@@ -94,6 +94,19 @@ describe("permessi gestione giocatori", () => {
       expect((await s.call(path, { ...options, cookie })).status, path).toBe(403);
     }
     expect(await s.db.prepare("SELECT id FROM players WHERE id = 'fake-esterno'").first()).not.toBeNull();
+  });
+
+  it("played conta le presenze nella stagione attiva e ordina per presenze decrescenti", async () => {
+    const cookie = await loginCookie();
+    // fake-uno gioca già fake-m1 e fake-m2 (played = 2); aggiungo una terza partita
+    await s.db.prepare("INSERT INTO matches (id, season_id, date, status, published_at) VALUES ('m-extra', 1, '2026-10-05', 'published', '2026-10-05')").run();
+    await s.db.prepare("INSERT INTO match_players (match_id, player_id, team, goals, own_goals, mvp) VALUES ('m-extra', 'fake-uno', 'A', 0, 0, 0)").run();
+    const elenco = await s.call("/api/admin/players", { cookie });
+    expect(elenco.status).toBe(200);
+    const uno = elenco.body.players.find((p: { id: string }) => p.id === "fake-uno");
+    expect(uno.played).toBe(3);
+    // il primo in elenco è chi ha più partite
+    expect(elenco.body.players[0].played).toBeGreaterThanOrEqual(3);
   });
 
   it("rifiuta Origin diverso su ogni nuova scrittura", async () => {

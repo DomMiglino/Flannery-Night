@@ -39,6 +39,10 @@ export const FLAGS: FlagItem[] = [
     "name": "Marocco"
   },
   {
+    "filename": "Messico.png",
+    "name": "Messico"
+  },
+  {
     "filename": "Myanmar.png",
     "name": "Myanmar"
   },

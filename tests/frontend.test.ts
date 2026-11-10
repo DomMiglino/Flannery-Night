@@ -36,6 +36,7 @@ import { testoDoppio, testoCella, votoBasso, colonnePortieri, colonneMovimento, 
 import { completaAccesso } from "../public/js/views/accesso.js";
 import { etichettaAzioneRegistro, formatoDettaglioRegistro } from "../public/js/views/registro.js";
 import { formatoOra, validaDatiGiocatore, validaSecondoRuolo } from "../public/js/views/editor_giocatore.js";
+import { ordinaPerPresenze, filtraPerNome } from "../public/js/views/editor.js";
 import { azioneAccount, impostaCollegato, isCollegato, prendiReturnTo, ricordaReturnTo, utenteCollegato, vociMenu } from "../public/js/state.js";
 import { PREMI, TITOLO_PAGINA, hrefClassifica, hrefContest, testoPremio } from "../public/js/views/contest.js";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -1190,6 +1191,26 @@ describe("guardie sul modulo delle descrizioni", () => {
     expect(inizio).toBeGreaterThan(-1);
     const blocco = css.slice(inizio, css.indexOf("}", inizio));
     expect(blocco).not.toMatch(/display\s*:\s*none/);
+  });
+});
+
+describe("editor partita: ordinamento e ricerca candidati", () => {
+  const giocatori = [
+    { id: "a", name: "Antonio", played: 5, role: "CC" },
+    { id: "b", name: "Beatrice", played: 2, role: "DC" },
+    { id: "c", name: "Carlo", played: 5, role: "DL" },
+    { id: "d", name: "Daniele", played: 0, role: "PC" },
+  ];
+
+  it("ordinaPerPresenze mette prima chi ha più partite, poi per nome", () => {
+    const ordine = ordinaPerPresenze(giocatori);
+    expect(ordine.map((g: { id: string }) => g.id)).toEqual(["a", "c", "b", "d"]);
+  });
+
+  it("filtraPerNome ignora maiuscole e accenti", () => {
+    const conAccenti = [...giocatori, { id: "e", name: "Àntonio", played: 1 }];
+    expect(filtraPerNome(conAccenti, "antonio").map((g: { id: string }) => g.id)).toEqual(["a", "e"]);
+    expect(filtraPerNome(conAccenti, "").map((g: { id: string }) => g.id)).toEqual(["a", "b", "c", "d", "e"]);
   });
 });
 

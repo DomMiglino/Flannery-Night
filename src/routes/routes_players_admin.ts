@@ -5,6 +5,7 @@ import { auditStatement } from "../audit";
 import type { Env } from "../env";
 import { FLAGS, type FlagItem } from "../flags_list";
 import { fail, json, MSG, readJsonObject } from "../http";
+import { resolveSeason } from "../queries";
 
 const RUOLI_VALIDI = new Set(["P", "DC", "DL", "CC", "CL", "PC"]);
 // Secondo ruolo facoltativo: solo movimento. Il portiere non ha un
@@ -69,9 +70,27 @@ async function nomeGiaUsato(env: Env, name: string, esclusoId?: string): Promise
 }
 
 export async function elencoGiocatoriAdmin(env: Env): Promise<Response> {
+  const stagione = await resolveSeason(env, null);
+  const stagioneId = stagione?.id ?? 0;
   const res = await env.DB.prepare(
-    "SELECT id, name, role, role2, flag, can_login FROM players ORDER BY name COLLATE NOCASE",
-  ).all<{ id: string; name: string; role: string; role2: string | null; flag: string | null; can_login: number }>();
+    `SELECT p.id AS id, p.name AS name, p.role AS role, p.role2 AS role2, p.flag AS flag, p.can_login AS can_login,
+            COUNT(m.id) AS played
+       FROM players p
+       LEFT JOIN match_players mp ON mp.player_id = p.id
+       LEFT JOIN matches m ON m.id = mp.match_id AND m.season_id = ? AND m.status = 'published'
+      GROUP BY p.id, p.name, p.role, p.role2, p.flag, p.can_login
+      ORDER BY played DESC, p.name COLLATE NOCASE`,
+  )
+    .bind(stagioneId)
+    .all<{
+      id: string;
+      name: string;
+      role: string;
+      role2: string | null;
+      flag: string | null;
+      can_login: number;
+      played: number;
+    }>();
 
   const players = (res.results ?? []).map((p) => ({
     id: p.id,
@@ -80,6 +99,7 @@ export async function elencoGiocatoriAdmin(env: Env): Promise<Response> {
     role2: p.role2 ?? null,
     flag: p.flag,
     canLogin: p.can_login === 1,
+    played: p.played,
   }));
   return json({ players });
 }
