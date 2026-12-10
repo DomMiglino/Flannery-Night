@@ -145,10 +145,18 @@ export async function renderScheda(root, ctx, playerId, conferma = null) {
   }
 
   root.append(el("h3", { className: "titolo-gruppo", text: "Il tuo voto" }));
-  root.append(renderVotazione(scheda, scheda.riferimenti, mioVoto, ctx, conferma));
+  root.append(renderVotazione(root, scheda, scheda.riferimenti, mioVoto, ctx, conferma));
 }
 
-function renderVotazione(scheda, riferimenti, mioVoto, ctx, conferma) {
+/** Voto valido: intero da 1 a 99, altrimenti null (anche per un campo vuoto). */
+export function votoIntero(valore) {
+  const testo = String(valore ?? "").trim();
+  if (!/^\d{1,2}$/.test(testo)) return null;
+  const n = Number(testo);
+  return n >= 1 && n <= 99 ? n : null;
+}
+
+function renderVotazione(root, scheda, riferimenti, mioVoto, ctx, conferma) {
   const salvato = mioVoto !== null;
   const valori = valoriIniziali(valoriDaVoto(mioVoto));
   // Un solo nome per attributo: variante da portiere per il ruolo P.
@@ -164,6 +172,14 @@ function renderVotazione(scheda, riferimenti, mioVoto, ctx, conferma) {
   const righe = el("div");
   const campi = {};
 
+  // Dopo un voto già salvato, qualsiasi cambio va segnalato come non
+  // ancora salvato (prima il controllo guardava una classe mai usata).
+  const segnaModificato = () => {
+    if (!salvato) return;
+    messaggio.className = "nota";
+    messaggio.textContent = "Modifiche non ancora salvate.";
+  };
+
   for (const { chiave, sigla, significato } of etichette) {
     const info = perChiave.get(chiave) || { nome: significato, descrizione: "" };
     const campo = el("input", {
@@ -178,24 +194,21 @@ function renderVotazione(scheda, riferimenti, mioVoto, ctx, conferma) {
         "aria-label": `Il tuo voto per ${info.nome}`,
       },
       on: {
+        // Si tiene il testo così com'è: un campo vuoto o fuori misura non
+        // diventa più 1 o 99 di nascosto, lo segnala il tasto Salva voto.
         input: (evento) => {
-          valori[chiave] = clamp(evento.target.value, 1, 99);
-          if (salvato && messaggio.className === "nota-ok") {
-            messaggio.className = "nota";
-            messaggio.textContent = "Modifiche non ancora salvate.";
-          }
+          valori[chiave] = evento.target.value;
+          segnaModificato();
         },
       },
     });
     campi[chiave] = campo;
 
     const sposta = (delta) => {
-      valori[chiave] = clamp(Number(valori[chiave]) + delta, 1, 99);
+      const attuale = votoIntero(valori[chiave]);
+      valori[chiave] = clamp(Math.round((attuale ?? Number(valori[chiave])) || 0) + delta, 1, 99);
       campo.value = String(valori[chiave]);
-      if (salvato && messaggio.className === "nota-ok") {
-        messaggio.className = "nota";
-        messaggio.textContent = "Modifiche non ancora salvate.";
-      }
+      segnaModificato();
     };
 
     const indice = ATTRIBUTI.indexOf(chiave);
@@ -263,10 +276,11 @@ function renderVotazione(scheda, riferimenti, mioVoto, ctx, conferma) {
   invia.addEventListener("click", async () => {
     const payload = {};
     for (const chiave of ATTRIBUTI) {
-      const n = clamp(valori[chiave], 1, 99);
-      if (!Number.isFinite(n)) {
+      const n = votoIntero(valori[chiave]);
+      if (n === null) {
         messaggio.className = "nota-errore";
-        messaggio.textContent = "Tutti i voti devono stare fra 1 e 99.";
+        messaggio.textContent = "Ogni voto deve essere un numero intero fra 1 e 99.";
+        if (campi[chiave]) campi[chiave].focus();
         return;
       }
       payload[chiave] = n;
@@ -277,7 +291,9 @@ function renderVotazione(scheda, riferimenti, mioVoto, ctx, conferma) {
     try {
       const risposta = await api.putVote(scheda.id, payload);
       // Il server rimanda mediane e overall già ricalcolati: si ridisegna.
-      await renderScheda(ctx.root, ctx, scheda.id, `Voto salvato. Ora ${formatVotes(risposta.voters)}.`);
+      // Si ridisegna l'area di questa scheda, non quella corrente: se nel
+      // frattempo si è cambiata pagina, la nuova resta com'è.
+      await renderScheda(root, ctx, scheda.id, `Voto salvato. Ora ${formatVotes(risposta.voters)}.`);
     } catch (erroreApi) {
       // Sessione scaduta durante il voto: si torna non collegati e
       // all'accesso, senza perdere la pagina in cui si era.

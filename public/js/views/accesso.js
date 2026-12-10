@@ -29,6 +29,21 @@ function campoPin(nome, etichetta, autofill = false) {
   return el("div", { className: "campo", children: [el("label", { className: "campo-etichetta", text: etichetta, attrs: { for: nome } }), input] });
 }
 
+/** Testo per la ricerca: minuscolo, senza accenti e spazi ai lati. */
+function senzaAccenti(testo) {
+  return String(testo || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+/** Messaggio d'errore sempre rosso, anche dopo un "Attendo…" grigio. */
+function mostraErrore(nodo, testo) {
+  nodo.className = "nota-errore";
+  nodo.textContent = testo;
+}
+
 function avviso(classe = "nota-errore") {
   return el("p", { className: classe, attrs: { role: "status" } });
 }
@@ -59,7 +74,7 @@ export async function renderAccesso(root, ctx) {
   const messaggio = avviso();
   const ricerca = el("input", {
     className: "testo",
-    attrs: { type: "search", placeholder: "Cerca il tuo nome", "aria-label": "Cerca il tuo nome", autocomplete: "off", enterkeyhint: "search" },
+    attrs: { id: "cerca", type: "search", placeholder: "Cerca il tuo nome", "aria-label": "Cerca il tuo nome", autocomplete: "off", enterkeyhint: "search" },
     on: {
       input: () => disegnaElenco(),
     },
@@ -68,8 +83,9 @@ export async function renderAccesso(root, ctx) {
 
   async function disegnaElenco() {
     clear(elenco);
-    const testo = ricerca.value.trim().toLowerCase();
-    const filtrati = giocatori.filter((g) => g.name.toLowerCase().includes(testo));
+    // Come nell'editor partita: senza maiuscole né accenti.
+    const testo = senzaAccenti(ricerca.value);
+    const filtrati = giocatori.filter((g) => senzaAccenti(g.name).includes(testo));
     if (filtrati.length === 0) {
       elenco.append(el("li", { className: "nota", text: "Nessun nome corrisponde alla ricerca." }));
       return;
@@ -167,13 +183,13 @@ export async function renderAccesso(root, ctx) {
     invia.addEventListener("click", async () => {
       const valore = pin.querySelector("input").value;
       if (!/^[0-9]{6}$/.test(valore)) {
-        messaggio.textContent = "Il PIN deve avere 6 cifre.";
+        mostraErrore(messaggio, "Il PIN deve avere 6 cifre.");
         return;
       }
       if (!haPin) {
         const ripetuto = campi[1].querySelector("input").value;
         if (valore !== ripetuto) {
-          messaggio.textContent = "Le due PIN non coincidono.";
+          mostraErrore(messaggio, "Le due PIN non coincidono.");
           return;
         }
       }
@@ -266,15 +282,15 @@ export async function renderCambiaPin(root, ctx) {
     const b = nuovo.querySelector("input").value;
     const c = conferma.querySelector("input").value;
     if (!/^[0-9]{6}$/.test(a)) {
-      messaggio.textContent = "Il PIN attuale deve avere 6 cifre.";
+      mostraErrore(messaggio, "Il PIN attuale deve avere 6 cifre.");
       return;
     }
     if (!/^[0-9]{6}$/.test(b)) {
-      messaggio.textContent = "Il nuovo PIN deve avere 6 cifre.";
+      mostraErrore(messaggio, "Il nuovo PIN deve avere 6 cifre.");
       return;
     }
     if (b !== c) {
-      messaggio.textContent = "Le due PIN non coincidono.";
+      mostraErrore(messaggio, "Le due PIN non coincidono.");
       return;
     }
     invia.disabled = true;

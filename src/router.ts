@@ -67,6 +67,15 @@ export async function handleApi(request: Request, env: Env, url: URL): Promise<R
     return FORBIDDEN();
   }
 
+  // Un indirizzo con % non valido (per esempio /api/players/%E0) farebbe
+  // fallire decodeURIComponent più sotto con un errore 500: qui diventa 404.
+  // Se si decodifica il percorso intero, si decodifica anche ogni pezzo.
+  try {
+    decodeURIComponent(url.pathname);
+  } catch {
+    return NOT_FOUND();
+  }
+
   const parts = url.pathname.split("/").filter(Boolean).slice(1);
   const head = parts[0];
   const second = parts[1];

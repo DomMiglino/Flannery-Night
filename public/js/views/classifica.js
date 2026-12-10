@@ -201,7 +201,7 @@ export async function renderClassifica(root, ctx) {
     if (!soloStagioneAttiva(risposta.season && risposta.season.id, idStagioneCorrente())) return null;
 
     const panel = el("div", { className: "pannello-gestione", attrs: { hidden: true } });
-    const input = el("input", { className: "campo-gestione", attrs: { type: "text", maxlength: "20", value: suggerito } });
+    const input = el("input", { className: "campo-gestione", attrs: { id: "nuova-stagione-nome", type: "text", maxlength: "20", value: suggerito } });
     const erroreNodo = el("p", { className: "nota-errore", text: "", attrs: { hidden: true } });
     const intro = el("div", { className: "gestione-fase", children: [
       el("label", { className: "etichetta-gestione", text: "Nome stagione", attrs: { for: "nuova-stagione-nome" } }),
@@ -235,11 +235,21 @@ export async function renderClassifica(root, ctx) {
           className: "pulsante pulsante-grande",
           text: "Conferma",
           attrs: { type: "button" },
-          on: { click: async () => {
+          on: { click: async (evento) => {
+            // Un secondo tocco durante la richiesta non crea un errore "esiste già".
+            const bottone = evento.currentTarget;
+            if (bottone.disabled) return;
+            bottone.disabled = true;
             const nome = input.value.trim();
             try {
               const esito = await api.nuovaStagione(nome);
               if (esito && esito.season) {
+                // Il selettore deve conoscere subito la nuova stagione.
+                try {
+                  if (typeof ctx.aggiornaStagioni === "function") await ctx.aggiornaStagioni();
+                } catch {
+                  // Elenco non riletto: la stagione è creata comunque.
+                }
                 ctx.navigate(withSeason("/classifica", esito.season.id));
                 return;
               }
@@ -249,6 +259,7 @@ export async function renderClassifica(root, ctx) {
               erroreNodo.hidden = false;
               intro.hidden = false;
               conferma.hidden = true;
+              bottone.disabled = false;
             }
           } },
         }),

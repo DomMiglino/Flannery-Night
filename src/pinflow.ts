@@ -37,6 +37,38 @@ export async function verifyWithLocking(
     await audit(env, player.id, "login_failed", "bloccato");
     return { ok: false, reason: "locked", message: blockedMessage(cred.locked_until ?? "") };
   }
+
+  // Il tentativo si prenota PRIMA di verificare il PIN, con un solo UPDATE
+  // atomico: anche molte richieste in parallelo ricevono numeri diversi
+  // (1, 2, 3...) e oltre il quinto nessuna arriva a verificare il PIN.
+  // Un blocco già scaduto fa ripartire il conteggio da 1.
+  const nowText = new Date(now).toISOString();
+  const prenotato = await env.DB.prepare(
+    `UPDATE credentials
+        SET failed_attempts = CASE WHEN locked_until IS NOT NULL THEN 1 ELSE failed_attempts + 1 END,
+            locked_until = NULL,
+            updated_at = ?
+      WHERE player_id = ? AND (locked_until IS NULL OR locked_until <= ?)
+      RETURNING failed_attempts`,
+  )
+    .bind(nowText, player.id, nowText)
+    .first<{ failed_attempts: number }>();
+
+  if (!prenotato) {
+    // Bloccato da una richiesta arrivata nel frattempo.
+    const ora = await env.DB.prepare("SELECT locked_until FROM credentials WHERE player_id = ?")
+      .bind(player.id)
+      .first<{ locked_until: string | null }>();
+    await audit(env, player.id, "login_failed", "bloccato");
+    return { ok: false, reason: "locked", message: blockedMessage(ora?.locked_until ?? "") };
+  }
+  const attempts = prenotato.failed_attempts;
+
+  if (attempts > MAX_ATTEMPTS) {
+    // Tentativi in parallelo oltre il limite: niente verifica, blocco.
+    return blocca(env, player, attempts, now);
+  }
+
   if (await verifyPin(secret(env, "PIN_PEPPER"), cred, pin)) {
     await env.DB.prepare(
       "UPDATE credentials SET failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE player_id = ?",
@@ -45,23 +77,29 @@ export async function verifyWithLocking(
       .run();
     return { ok: true };
   }
-  const attempts = (cred.failed_attempts ?? 0) + 1;
-  if (attempts >= MAX_ATTEMPTS) {
-    const until = lockIso(now, player.is_admin === 1);
-    await env.DB.prepare(
-      "UPDATE credentials SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE player_id = ?",
-    )
-      .bind(attempts, until, nowIso(), player.id)
-      .run();
-    await audit(env, player.id, "login_failed", `tentativi falliti: ${attempts}`);
+
+  if (attempts >= MAX_ATTEMPTS) return blocca(env, player, attempts, now);
+  await audit(env, player.id, "login_failed", `tentativi falliti: ${attempts}`);
+  return { ok: false, reason: "bad", message: "" };
+}
+
+/** Imposta il blocco (se non c'è già) e lo registra. */
+async function blocca(env: Env, player: PlayerRow, attempts: number, now: number): Promise<PinCheck> {
+  const until = lockIso(now, player.is_admin === 1);
+  const scritto = await env.DB.prepare(
+    "UPDATE credentials SET locked_until = ?, updated_at = ? WHERE player_id = ? AND locked_until IS NULL",
+  )
+    .bind(until, nowIso(), player.id)
+    .run();
+  await audit(env, player.id, "login_failed", `tentativi falliti: ${attempts}`);
+  if ((scritto.meta?.changes ?? 0) > 0) {
     await audit(env, player.id, "account_locked", player.is_admin === 1 ? "30 minuti" : "15 minuti");
     return { ok: false, reason: "locked", message: blockedMessage(until) };
   }
-  await env.DB.prepare("UPDATE credentials SET failed_attempts = ?, updated_at = ? WHERE player_id = ?")
-    .bind(attempts, nowIso(), player.id)
-    .run();
-  await audit(env, player.id, "login_failed", `tentativi falliti: ${attempts}`);
-  return { ok: false, reason: "bad", message: "" };
+  const ora = await env.DB.prepare("SELECT locked_until FROM credentials WHERE player_id = ?")
+    .bind(player.id)
+    .first<{ locked_until: string | null }>();
+  return { ok: false, reason: "locked", message: blockedMessage(ora?.locked_until ?? until) };
 }
 
 /** Scrive un PIN nuovo: sale nuovo, hash v2, tentativi e blocco azzerati. */

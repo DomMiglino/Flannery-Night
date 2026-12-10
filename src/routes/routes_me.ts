@@ -34,7 +34,9 @@ export async function changePin(env: Env, auth: AuthedPlayer, request: Request):
 
   const check = await verifyWithLocking(env, auth.player, cred, current);
   if (!check.ok) {
-    return check.reason === "locked" ? fail(423, check.message) : fail(401, MSG.pinInvalid);
+    // 403 e non 401: la sessione è valida, è sbagliato solo il PIN attuale.
+    // Con 401 l'interfaccia penserebbe a una sessione scaduta e farebbe uscire.
+    return check.reason === "locked" ? fail(423, check.message) : fail(403, MSG.pinInvalid);
   }
 
   // session_version + 1 chiude le sessioni aperte sugli altri telefoni.

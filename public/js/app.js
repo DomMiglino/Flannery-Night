@@ -71,7 +71,20 @@ const ctx = {
   me: () => utenteCollegato(),
   stagione: stagioneCorrente,
   sessioneScaduta,
+  aggiornaStagioni,
 };
+
+/**
+ * Rilegge l'elenco delle stagioni dal server. Serve dopo "Nuova stagione":
+ * senza, il selettore non conosce la stagione appena creata fino al
+ * ricaricamento della pagina.
+ */
+async function aggiornaStagioni() {
+  const stagioni = await api.seasons();
+  cachedStagioni = Array.isArray(stagioni.seasons) ? stagioni.seasons : [];
+  impostaStagioni(cachedStagioni);
+  return cachedStagioni;
+}
 
 function sessioneScaduta() {
   impostaCollegato(null);
@@ -246,35 +259,41 @@ async function disegna() {
   disegnaMenu();
 
   const mio = ++rendering;
+  // Ogni disegno scrive in un'area tutta sua. Se nel frattempo si cambia
+  // pagina, il disegno vecchio che finisce di caricare dopo scrive in
+  // un'area già tolta dalla pagina e non copre più quella nuova.
+  const area = el("div", { className: "vista" });
   clear(dom.contenuto);
+  dom.contenuto.append(area);
+  ctx.root = area;
   try {
     switch (scelta.name) {
       case "home":
-        await renderHome(dom.contenuto, ctx);
+        await renderHome(area, ctx);
         break;
       case "classifica":
-        await renderClassifica(dom.contenuto, ctx);
+        await renderClassifica(area, ctx);
         break;
       case "contest":
-        await renderContest(dom.contenuto, ctx);
+        await renderContest(area, ctx);
         break;
       case "giocatori":
-        await renderGiocatori(dom.contenuto, ctx, scelta);
+        await renderGiocatori(area, ctx, scelta);
         break;
       case "scheda":
-        await renderScheda(dom.contenuto, ctx, scelta.playerId);
+        await renderScheda(area, ctx, scelta.playerId);
         break;
       case "partite":
-        await renderPartite(dom.contenuto, ctx, scelta);
+        await renderPartite(area, ctx, scelta);
         break;
       case "registro":
-        await renderRegistro(dom.contenuto, ctx);
+        await renderRegistro(area, ctx);
         break;
       case "cambia":
-        await renderCambiaPin(dom.contenuto, ctx);
+        await renderCambiaPin(area, ctx);
         break;
       default:
-        await renderAccesso(dom.contenuto, ctx);
+        await renderAccesso(area, ctx);
         break;
     }
   } catch (erroreApi) {
@@ -283,8 +302,8 @@ async function disegna() {
       sessioneScaduta();
       return;
     }
-    clear(dom.contenuto);
-    dom.contenuto.append(el("p", { className: "nota-errore", text: "Non riesco a caricare i dati" }));
+    clear(area);
+    area.append(el("p", { className: "nota-errore", text: "Non riesco a caricare i dati" }));
   }
 
   if (mio === rendering) {

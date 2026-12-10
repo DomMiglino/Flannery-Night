@@ -233,7 +233,12 @@ export async function renderEditorPartita(root, ctx, { matchId, indietro, allaFi
                   ctx.sessioneScaduta();
                   return;
                 }
+                // Si torna all'editor dicendo perché non è stata eliminata.
                 costruisci();
+                if (nodi.avviso) {
+                  nodi.avviso.className = "nota-errore";
+                  nodi.avviso.textContent = erroreApi instanceof ApiError ? erroreApi.message : "Non riesco a eliminare la partita";
+                }
               }
             },
             () => costruisci(),
@@ -410,27 +415,39 @@ export async function renderEditorPartita(root, ctx, { matchId, indietro, allaFi
   }
 
   function pannelloConferma(domanda, confermaTesto, onConferma, onAnnulla) {
+    const stato = rigaStato();
+    const conferma = el("button", {
+      className: "pulsante pulsante-grande",
+      text: confermaTesto,
+      attrs: { type: "button" },
+    });
+    const annulla = el("button", {
+      className: "pulsante pulsante-secondario pulsante-grande",
+      text: "Annulla",
+      attrs: { type: "button" },
+      on: { click: onAnnulla },
+    });
+    // Durante la richiesta i tasti restano fermi: un secondo tocco non
+    // manda una seconda richiesta, e si vede che il lavoro è in corso.
+    conferma.addEventListener("click", async () => {
+      if (conferma.disabled) return;
+      conferma.disabled = true;
+      annulla.disabled = true;
+      stato.textContent = "Attendo…";
+      try {
+        await onConferma();
+      } finally {
+        conferma.disabled = false;
+        annulla.disabled = false;
+        stato.textContent = "";
+      }
+    });
     return el("div", {
       className: "blocco-errore",
       children: [
         el("p", { className: "nota-errore", text: domanda }),
-        el("div", {
-          className: "pulsanti",
-          children: [
-            el("button", {
-              className: "pulsante pulsante-grande",
-              text: confermaTesto,
-              attrs: { type: "button" },
-              on: { click: onConferma },
-            }),
-            el("button", {
-              className: "pulsante pulsante-secondario pulsante-grande",
-              text: "Annulla",
-              attrs: { type: "button" },
-              on: { click: onAnnulla },
-            }),
-          ],
-        }),
+        stato,
+        el("div", { className: "pulsanti", children: [conferma, annulla] }),
       ],
     });
   }

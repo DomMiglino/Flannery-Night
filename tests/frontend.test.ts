@@ -34,6 +34,7 @@ import { separaMvp } from "../public/js/ui.js";
 import { fasciaOverall, hrefPremi, mostraNuovaStagione, mostraTastoPremi, soloStagioneAttiva, suggerisciNomeStagione, testoRendimento, troncaNome } from "../public/js/views/classifica.js";
 import { testoDoppio, testoCella, votoBasso, colonnePortieri, colonneMovimento, INIZIALE_PORTIERI, INIZIALE_MOVIMENTO, tabelleGiocatori } from "../public/js/views/giocatori.js";
 import { completaAccesso } from "../public/js/views/accesso.js";
+import { votoIntero } from "../public/js/views/scheda.js";
 import { etichettaAzioneRegistro, formatoDettaglioRegistro } from "../public/js/views/registro.js";
 import { formatoOra, validaDatiGiocatore, validaSecondoRuolo } from "../public/js/views/editor_giocatore.js";
 import { ordinaPerPresenze, filtraPerNome } from "../public/js/views/editor.js";
@@ -1248,5 +1249,18 @@ describe("indicatore di caricamento unico", () => {
       const src = readFileSync(new URL(percorso, import.meta.url), "utf8");
       expect(src, percorso).toContain("attesa(");
     }
+  });
+});
+
+describe("voto: valori accettati", () => {
+  it("solo interi da 1 a 99; vuoto e fuori misura non diventano 1 o 99", () => {
+    expect(votoIntero(50)).toBe(50);
+    expect(votoIntero("7")).toBe(7);
+    expect(votoIntero(" 99 ")).toBe(99);
+    expect(votoIntero("")).toBeNull();
+    expect(votoIntero("0")).toBeNull();
+    expect(votoIntero("150")).toBeNull();
+    expect(votoIntero("55.5")).toBeNull();
+    expect(votoIntero(null)).toBeNull();
   });
 });

@@ -121,6 +121,31 @@ describe("blocco per account", () => {
     expect(minutes(otto.locked_until)).toBeLessThan(30.1);
   });
 
+  it("blocco scaduto: il conteggio riparte e il PIN giusto entra", async () => {
+    const passato = new Date(Date.now() - 60_000).toISOString();
+    await s.db
+      .prepare("UPDATE credentials SET failed_attempts = 5, locked_until = ? WHERE player_id = 'fake-due'")
+      .bind(passato)
+      .run();
+    const sbagliato = await login("fake-due", "000000");
+    expect(sbagliato.status).toBe(401);
+    const cred = await s.first<{ failed_attempts: number; locked_until: string | null }>(
+      "SELECT failed_attempts, locked_until FROM credentials WHERE player_id = 'fake-due'",
+    );
+    expect(cred.failed_attempts).toBe(1);
+    expect(cred.locked_until).toBeNull();
+    expect((await login("fake-due", PIN.fakeDue)).status).toBe(200);
+  });
+
+  it("tentativi in parallelo: mai più di cinque verifiche, poi blocco", async () => {
+    const risposte = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => login("antonio", String(100000 + i))),
+    );
+    expect(risposte.filter((r) => r.status === 401).length).toBeLessThanOrEqual(4);
+    expect(risposte.some((r) => r.status === 423)).toBe(true);
+    expect((await login("antonio", PIN.antonio)).status).toBe(423);
+  });
+
   it("login riuscito azzera i tentativi", async () => {
     for (let i = 0; i < 3; i++) await login("fake-due", "000000");
     expect((await login("fake-due", PIN.fakeDue)).status).toBe(200);
@@ -246,14 +271,14 @@ describe("sessioni", () => {
     expect((await login("antonio", PIN.antonio)).status).toBe(401);
   });
 
-  it("PIN attuale sbagliato: 401 e conteggio nel blocco", async () => {
+  it("PIN attuale sbagliato: 403 (non sessione scaduta) e conteggio nel blocco", async () => {
     const session = await loginAntonio();
     const res = await s.call("/api/me/pin", {
       method: "POST",
       body: { current: "000000", new: "654321", newConfirm: "654321" },
       cookie: `fn_session=${sessionCookie(session)}`,
     });
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(403);
     const cred = await s.first<{ failed_attempts: number }>("SELECT failed_attempts FROM credentials WHERE player_id = 'antonio'");
     expect(cred.failed_attempts).toBe(1);
   });
@@ -460,5 +485,12 @@ describe("audit", () => {
     expect(trail.text).not.toContain(cred.pin_hash);
     expect(trail.text).not.toContain(PIN.fakeOtto);
     expect(rows.every((r) => !r.detail.includes(PIN.fakeOtto))).toBe(true);
+  });
+});
+
+describe("indirizzi non validi", () => {
+  it("un % non valido nel percorso dà 404, non un errore del server", async () => {
+    expect((await s.call("/api/players/%E0")).status).toBe(404);
+    expect((await s.call("/api/admin/matches/%ZZ")).status).toBe(404);
   });
 });
