@@ -459,6 +459,12 @@ export async function renderEditorPartita(root, ctx, { matchId, indietro, allaFi
     const giaScelti = new Set([...stato.teamA, ...stato.teamB].map((r) => r.playerId));
     if (giaScelti.has(id)) return;
     stato[squadra].push({ playerId: id, goals: 0, ownGoals: 0, mvp: false });
+    // Dopo la scelta la ricerca di quella squadra si svuota: l'elenco torna completo.
+    const chiave = chiaveDiSquadra(squadra);
+    if (stato[chiave]) {
+      stato[chiave] = "";
+      nodi[squadra].cerca.value = "";
+    }
     aggiornaIscritti(squadra);
     aggiornaCandidati();
     aggiornaContatori();

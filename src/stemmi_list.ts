@@ -11,7 +11,6 @@ export const STEMMI: string[] = [
   "dom.png",
   "ensino.png",
   "fabio.png",
-  "file_00000000323c8246988e62f365e21446.png",
   "filippo.png",
   "frank.png",
   "gino.png",
